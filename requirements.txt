@@ -1,0 +1,4 @@
+google-cloud-bigquery>=3.0
+google-cloud-aiplatform>=1.40
+google-auth>=2.0
+td-client>=1.1

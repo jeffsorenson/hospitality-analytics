@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hospitality Analytics</title>
+  <link rel="stylesheet" href="styles.css?v=23">
+  <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson@3/dist/topojson.min.js"></script>
+  <script src="app.js?v=23" defer></script>
+</head>
+<body>
+<div class="app-shell">
+
+  <!-- ── Header + Tab Bar ──────────────────────────────────── -->
+  <header>
+    <div class="header-brand">
+      <span class="header-app-name">🍷 Hospitality Analytics</span>
+    </div>
+    <div class="header-divider"></div>
+    <nav class="tab-bar">
+      <button class="tab-btn active" id="tabBtnAnalysis"   onclick="switchTab('analysis')">Analysis</button>
+      <button class="tab-btn"        id="tabBtnGeo"        onclick="switchTab('geo')">Geographic</button>
+      <button class="tab-btn"        id="tabBtnReservation" onclick="switchTab('reservation')">Reservation Details</button>
+      <button class="tab-btn"        id="tabBtnWineClub"    onclick="switchTab('wineClub')">Wine Club</button>
+      <button class="tab-btn"        id="tabBtnClv"         onclick="switchTab('clv')">Customer LTV</button>
+      <button class="tab-btn"        id="tabBtnVerification" onclick="switchTab('verification')">Verification</button>
+    </nav>
+    <div class="no-ai-toggle">
+      <label class="no-ai-label" title="Skip AI narrative generation — only run data queries">
+        <input type="checkbox" id="noAiCheck" onchange="toggleNoAi(this.checked)">
+        <span class="no-ai-pill">No AI</span>
+      </label>
+    </div>
+    <div class="header-status">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="statusText">Connecting…</span>
+    </div>
+  </header>
+
+  <!-- ── Main ──────────────────────────────────────────────── -->
+  <div class="main-content">
+
+    <!-- LEFT: Filter Panel -->
+    <div class="criteria-panel">
+
+      <!-- Loading state -->
+      <div id="filterLoading" class="filter-loading">
+        <div class="spinner-sm"></div>
+        <span>Loading filter options…</span>
+      </div>
+
+      <!-- Filter sections (hidden until loaded) -->
+      <div id="filterForm" style="display:none;">
+
+        <!-- Business Name -->
+        <div class="filter-section">
+          <div class="section-pill-row">
+            <span class="section-pill"><span class="num">1</span> Business Name</span>
+            <button class="clear-btn" id="clearBiz" onclick="clearFilter('biz')" style="display:none">Clear</button>
+          </div>
+          <div class="multiselect-wrap">
+            <input type="text" id="bizSearch" class="search-input" placeholder="Search businesses…"
+                   oninput="filterOptions('biz', this.value)">
+            <div class="checkbox-list" id="bizList"></div>
+          </div>
+          <div id="bizCount" class="select-count"></div>
+        </div>
+
+        <!-- Experience Name -->
+        <div class="filter-section" id="expSection">
+          <div class="section-pill-row">
+            <span class="section-pill"><span class="num">2</span> Experience Name <span class="optional-tag">optional</span></span>
+            <button class="clear-btn" id="clearExp" onclick="clearFilter('exp')" style="display:none">Clear</button>
+          </div>
+          <div class="multiselect-wrap">
+            <input type="text" id="expSearch" class="search-input" placeholder="Search experiences…"
+                   oninput="filterOptions('exp', this.value)">
+            <div class="checkbox-list" id="expList"></div>
+          </div>
+          <div id="expCount" class="select-count"></div>
+        </div>
+
+        <!-- Fiscal Year -->
+        <div class="filter-section" id="fySection">
+          <div class="section-pill-row">
+            <span class="section-pill"><span class="num">3</span> Fiscal Year <span class="optional-tag">optional</span></span>
+            <button class="clear-btn" id="clearFy" onclick="clearFilter('fy')" style="display:none">Clear</button>
+          </div>
+          <div class="checkbox-list compact-list" id="fyList"></div>
+          <div id="fyCount" class="select-count"></div>
+        </div>
+
+        <!-- Audience -->
+        <div class="filter-section" id="audienceSection">
+          <div class="section-pill-row">
+            <span class="section-pill"><span class="num">4</span> Audience <span class="optional-tag">optional</span></span>
+            <button class="clear-btn" id="clearAudience" onclick="clearFilter('audience')" style="display:none">Clear</button>
+          </div>
+          <div class="multiselect-wrap">
+            <input type="text" id="audienceSearch" class="search-input" placeholder="Search audiences…"
+                   oninput="filterAudienceOptions(this.value)">
+            <div class="checkbox-list" id="audienceList"></div>
+          </div>
+          <div id="audienceCount" class="select-count"></div>
+        </div>
+
+        <!-- Date Range -->
+        <div class="filter-section">
+          <div class="section-pill-row">
+            <span class="section-pill"><span class="num">5</span> Visit Date Range <span class="optional-tag">optional</span></span>
+            <button class="clear-btn" id="clearDate" onclick="clearFilter('date')" style="display:none">Clear</button>
+          </div>
+          <div class="date-range-row">
+            <div class="date-input-group">
+              <label>From</label>
+              <input type="date" id="dateFrom" onchange="onDateChange()" class="date-input">
+            </div>
+            <div class="date-range-sep">→</div>
+            <div class="date-input-group">
+              <label>To</label>
+              <input type="date" id="dateTo" onchange="onDateChange()" class="date-input">
+            </div>
+          </div>
+          <div id="dateRangeLabel" class="select-count"></div>
+        </div>
+
+        <!-- Run button -->
+        <button class="run-btn" id="runBtn" onclick="runAnalysis()" disabled>
+          <div class="spinner" id="btnSpinner"></div>
+          <span id="runBtnText">Run Analysis</span>
+        </button>
+
+      </div><!-- /filterForm -->
+
+      <!-- Error state -->
+      <div id="filterError" style="display:none;" class="filter-error">
+        <span>⚠️</span>
+        <p id="filterErrorMsg">Could not load filter options.</p>
+        <button onclick="loadFilterOptions()" class="retry-btn">Retry</button>
+      </div>
+
+    </div><!-- /criteria-panel -->
+
+    <!-- RIGHT: Results -->
+    <div class="right-column">
+
+      <!-- Analysis Tab -->
+      <div id="tabAnalysis" class="tab-content active">
+        <div class="results-panel" id="resultsPanel">
+          <div class="results-placeholder" id="resultsPlaceholder">
+            <div class="icon">🍷</div>
+            <p>Select your filters and click <strong>Run Analysis</strong></p>
+            <small>AI-powered insights will stream in as queries complete</small>
+          </div>
+        </div>
+      </div>
+
+      <!-- Geographic Tab -->
+      <div id="tabGeo" class="tab-content">
+        <div id="geoContent">
+          <div class="tab-loading">
+            <div class="spinner-md"></div>
+            <span>Run an analysis to see geographic results</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Reservation Details Tab -->
+      <div id="tabReservation" class="tab-content">
+        <div id="reservationContent">
+          <div class="tab-loading">
+            <div class="spinner-md"></div>
+            <span>Run an analysis to see reservation details</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Wine Club Tab -->
+      <div id="tabWineClub" class="tab-content">
+        <div id="wineClubContent">
+          <div class="tab-loading">
+            <div class="spinner-md"></div>
+            <span>Run an analysis to see wine club impact</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Customer LTV Tab -->
+      <div id="tabClv" class="tab-content">
+        <div id="clvContent">
+          <div class="tab-loading">
+            <div class="spinner-md"></div>
+            <span>Run an analysis to see customer lifetime value</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Verification Tab -->
+      <div id="tabVerification" class="tab-content">
+        <div id="verificationContent">
+          <div class="tab-loading">
+            <span>No queries logged yet — run an analysis to populate the log</span>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /right-column -->
+
+  </div><!-- /main-content -->
+</div><!-- /app-shell -->
+</body>
+</html>
